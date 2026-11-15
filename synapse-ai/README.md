@@ -4,86 +4,87 @@ SynapseAI is a document Q&A application with a FastAPI backend and a Next.js
 frontend. It supports account registration, document uploads, retrieval, and
 streamed chat responses.
 
-## Live app
+## Project layout
 
-**Not deployed yet.** The public URL will be added here after deployment.
+- `backend/` — FastAPI API, document ingestion, and file-backed vector search.
+- `frontend/` — Next.js user interface.
+- `docker-compose.yml` — optional PostgreSQL, Qdrant, backend, and frontend.
+- `.env.example` — environment variable template; never put real secrets here.
 
-## Run locally with Docker Compose
+The current vector search uses a local JSON file. The Qdrant service is included
+in Compose but is not yet used by the application.
 
-1. Review `.env.example` and set the variables in `.env` (do not overwrite an
-   existing `.env` without checking its current values). For Compose, set
-   `DATABASE_URL` to the PostgreSQL URL shown in `.env.example` and make its
-   password match `POSTGRES_PASSWORD`.
-2. Set unique values for `POSTGRES_PASSWORD`, `SECRET_KEY`, and
-   `NEXTAUTH_SECRET`. Add `OPENAI_API_KEY` if you want to use OpenAI.
-   Generate secrets with `openssl rand -hex 32`.
-3. Start the services:
+## Local app status
+
+This is a local development instance, not a public deployment:
+
+- App: <http://localhost:3001>
+- API status: <http://localhost:8000/api/v1/system/status>
+- API docs: <http://localhost:8000/api/v1/docs>
+
+The default frontend port 3000 was already in use on this machine, so the local
+frontend runs on port 3001.
+
+## Run locally (without Docker)
+
+Requirements: Python 3.11+ and Node.js 20+.
+
+1. Make sure a root `.env` exists. If starting from a fresh clone, copy
+   `.env.example` to `.env`, then set a random `SECRET_KEY` (at least 32
+   characters) and a `NEXTAUTH_SECRET`. Do not overwrite an existing `.env`.
+2. For SQLite local development, set `DATABASE_URL` in `.env` to:
+   `sqlite+aiosqlite:///./synapse.db`
+3. In a terminal, start the backend:
+
+   ```sh
+   cd backend
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   CORS_ORIGINS=http://localhost:3001 uvicorn app.main:app --host 127.0.0.1 --port 8000
+   ```
+
+4. In a second terminal, start the frontend:
+
+   ```sh
+   cd frontend
+   npm ci
+   NEXTAUTH_URL=http://localhost:3001 NEXTAUTH_SECRET=<your-random-secret> NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run dev -- --hostname 127.0.0.1 --port 3001
+   ```
+
+   Replace `<your-random-secret>` with a locally generated value; do not commit
+   it. Generate one with `openssl rand -hex 32`.
+
+## Run with Docker Compose
+
+1. Configure `.env` using `.env.example`. Set unique values for
+   `POSTGRES_PASSWORD`, `SECRET_KEY`, and `NEXTAUTH_SECRET`. Make the password
+   in `DATABASE_URL` match `POSTGRES_PASSWORD`.
+2. Set `CORS_ORIGINS=http://localhost:3001`,
+   `NEXTAUTH_URL=http://localhost:3001`, and
+   `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
+3. Start the stack:
 
    ```sh
    docker compose up --build
    ```
 
-4. Open the Next.js app at <http://localhost:3000>. The FastAPI docs are at
-   <http://localhost:8000/api/v1/docs>.
+4. Open <http://localhost:3001>. Compose persists PostgreSQL and vector index
+   data in named volumes.
 
-Do not commit `.env`; `.gitignore` excludes it and local database/vector files.
-Keep `.env.example` as a template with placeholders only.
-Use a new random `SECRET_KEY` for deployment; do not reuse keys from earlier
-development configurations.
-
-## Run without Docker
-
-The backend can run with SQLite using the root `.env` configuration:
-
-```sh
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-In another terminal:
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-The Next.js app is at <http://localhost:3000>. For local frontend-to-backend
-requests, keep `NEXT_PUBLIC_API_URL` set to
-`http://localhost:8000/api/v1`.
+All Compose ports bind to loopback. For public access, use a host with HTTPS
+and configure a reverse proxy; do not expose database or vector-store ports.
+Configure production secrets, CORS origins, and API URLs in the host settings.
+The browser-facing `NEXT_PUBLIC_API_URL` is baked into the frontend at image
+build time.
 
 ## GitHub
 
-Initialize a repository if needed, inspect the files before staging, and push
-only after confirming no secrets or private user data are included:
+The project is organized in [`synapse-ai/`](https://github.com/Jeeva484/SynapseAI/tree/main/synapse-ai)
+in the existing repository. `.gitignore` excludes local `.env` files,
+databases, vector indexes, virtual environments, and frontend build output.
 
-```sh
-git init
-git add .
-git status --short
-git commit -m "Prepare SynapseAI for deployment"
-git remote add origin <your-github-repository-url>
-git push -u origin HEAD
-```
+## Deployment link
 
-## Deployment notes
-
-Choose a host that can run Docker Compose or deploy the frontend and backend as
-separate services. Configure the environment variables from `.env.example` in
-the host's secret/configuration settings; use the deployed HTTPS origins for
-`NEXTAUTH_URL`, `CORS_ORIGINS`, and `NEXT_PUBLIC_API_URL`. The latter is baked
-into the frontend bundle at image-build time, so set it before building the
-frontend image.
-
-Docker Compose persists the PostgreSQL data and file-backed vector index in
-named volumes. If deploying outside Compose, arrange persistent storage for
-both. The current vector store is file-backed; the included Qdrant service is
-not yet used for indexing or retrieval. Add the final deployed URL to the
-**Live app** section above once it has been verified.
-
-Compose binds its published ports to loopback. For public access, configure a
-host-level HTTPS reverse proxy for the frontend and API; do not expose the
-database or vector-store ports publicly.
+**No public deployment yet.** `localhost` is only reachable on the machine
+running the app; add a public HTTPS URL here after deploying to a public host.
