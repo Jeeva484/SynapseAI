@@ -87,4 +87,19 @@ databases, vector indexes, virtual environments, and frontend build output.
 ## Deployment link
 
 **No public deployment yet.** `localhost` is only reachable on the machine
-running the app; add a public HTTPS URL here after deploying to a public host.
+running the app.
+
+### Deploy a free demo on Render
+
+[Deploy this repository to Render](https://render.com/deploy?repo=https://github.com/Jeeva484/SynapseAI)
+using the Blueprint in `render.yaml`. It creates a frontend, API, and PostgreSQL
+database. Render assigns the public app URL after deployment; this link does not
+deploy the app by itself.
+
+To enable AI-powered chat, add `OPENAI_API_KEY` to the `synapseai-demo-api`
+service's environment variables in Render. Never commit the key to GitHub.
+
+This free configuration is only for a demo: services can sleep when idle, the
+free database expires after 30 days, and the vector index is on ephemeral
+storage and can be lost when the API restarts or redeploys. Do not store
+important or production data in this deployment.

@@ -4,9 +4,13 @@ from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
 
 db_url = settings.get_db_url()
-# Normalizing async url to sync driver url if specified
+# Normalize PostgreSQL URLs to the installed psycopg3 driver.
 if "postgresql+asyncpg://" in db_url:
     db_url = db_url.replace("postgresql+asyncpg://", "postgresql+psycopg://")
+elif db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 elif "sqlite+aiosqlite:///" in db_url:
     db_url = db_url.replace("sqlite+aiosqlite:///", "sqlite:///")
 
