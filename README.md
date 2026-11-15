@@ -18,12 +18,12 @@ in Compose but is not yet used by the application.
 
 This is a local development instance, not a public deployment:
 
-- App: <http://localhost:3001>
+- App: <http://localhost:3002>
 - API status: <http://localhost:8000/api/v1/system/status>
 - API docs: <http://localhost:8000/api/v1/docs>
 
-The default frontend port 3000 was already in use on this machine, so the local
-frontend runs on port 3001.
+The default frontend port 3000 and port 3001 are already in use on this machine,
+so the local frontend runs on port 3002.
 
 ## Run locally (without Docker)
 
@@ -41,7 +41,7 @@ Requirements: Python 3.11+ and Node.js 20+.
    python3 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
-   CORS_ORIGINS=http://localhost:3001 uvicorn app.main:app --host 127.0.0.1 --port 8000
+   CORS_ORIGINS=http://localhost:3002 uvicorn app.main:app --host 127.0.0.1 --port 8000
    ```
 
 4. In a second terminal, start the frontend:
@@ -49,7 +49,7 @@ Requirements: Python 3.11+ and Node.js 20+.
    ```sh
    cd frontend
    npm ci
-   NEXTAUTH_URL=http://localhost:3001 NEXTAUTH_SECRET=<your-random-secret> NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run dev -- --hostname 127.0.0.1 --port 3001
+   NEXTAUTH_URL=http://localhost:3002 NEXTAUTH_SECRET=<your-random-secret> NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run dev -- --hostname 127.0.0.1 --port 3002
    ```
 
    Replace `<your-random-secret>` with a locally generated value; do not commit
@@ -60,8 +60,8 @@ Requirements: Python 3.11+ and Node.js 20+.
 1. Configure `.env` using `.env.example`. Set unique values for
    `POSTGRES_PASSWORD`, `SECRET_KEY`, and `NEXTAUTH_SECRET`. Make the password
    in `DATABASE_URL` match `POSTGRES_PASSWORD`.
-2. Set `CORS_ORIGINS=http://localhost:3001`,
-   `NEXTAUTH_URL=http://localhost:3001`, and
+2. Set `CORS_ORIGINS=http://localhost:3002`,
+   `NEXTAUTH_URL=http://localhost:3002`, and
    `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
 3. Start the stack:
 
@@ -69,7 +69,7 @@ Requirements: Python 3.11+ and Node.js 20+.
    docker compose up --build
    ```
 
-4. Open <http://localhost:3001>. Compose persists PostgreSQL and vector index
+4. Open <http://localhost:3002>. Compose persists PostgreSQL and vector index
    data in named volumes.
 
 All Compose ports bind to loopback. For public access, use a host with HTTPS
