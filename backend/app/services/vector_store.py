@@ -11,7 +11,7 @@ class VectorStore:
     def __init__(self):
         self.points: List[Dict[str, Any]] = []  # In-memory points cache
         self.embedding_dim = 1536
-        self.storage_file = "synapse_vectors.json"
+        self.storage_file = os.getenv("VECTOR_STORE_PATH", "synapse_vectors.json")
         self._load_local_storage()
 
     def _load_local_storage(self):

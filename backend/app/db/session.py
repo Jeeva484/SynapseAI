@@ -6,7 +6,7 @@ from app.core.config import settings
 db_url = settings.get_db_url()
 # Normalizing async url to sync driver url if specified
 if "postgresql+asyncpg://" in db_url:
-    db_url = db_url.replace("postgresql+asyncpg://", "postgresql://")
+    db_url = db_url.replace("postgresql+asyncpg://", "postgresql+psycopg://")
 elif "sqlite+aiosqlite:///" in db_url:
     db_url = db_url.replace("sqlite+aiosqlite:///", "sqlite:///")
 

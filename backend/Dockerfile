@@ -19,6 +19,7 @@ COPY --from=builder /install /usr/local
 COPY . /app
 
 RUN useradd -u 1001 synapse && chown -R synapse:synapse /app
+RUN mkdir -p /data && chown synapse:synapse /data
 USER synapse
 
 EXPOSE 8000
