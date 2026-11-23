@@ -1,13 +1,29 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Bot, User as UserIcon, RotateCcw, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bot,
+  CircleHelp,
+  FileSearch,
+  ListChecks,
+  RotateCcw,
+  Send,
+  Sparkles,
+  User as UserIcon,
+} from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
 }
+
+const promptSuggestions = [
+  { icon: FileSearch, text: "Summarize the main findings" },
+  { icon: ListChecks, text: "What are the key recommendations?" },
+  { icon: CircleHelp, text: "Explain the most important terms" },
+];
 
 export const ChatContainer: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -132,11 +148,13 @@ export const ChatContainer: React.FC = () => {
           <div className="empty-chat">
             <div className="empty-icon"><Sparkles className="h-5 w-5" /></div>
             <h2>What would you like to understand?</h2>
-            <p>Upload a document, then ask a question about its contents.</p>
+            <p>Upload a document from the left panel, or choose a question to get started.</p>
             <div className="suggestions">
-              {["Summarize the main findings", "What are the key recommendations?", "Explain the most important terms"].map((suggestion) => (
-                <button type="button" key={suggestion} onClick={() => setInput(suggestion)}>
-                  {suggestion}
+              {promptSuggestions.map(({ icon: Icon, text }) => (
+                <button type="button" key={text} onClick={() => setInput(text)}>
+                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span>{text}</span>
+                  <ArrowUpRight aria-hidden="true" className="suggestion-arrow h-3.5 w-3.5 shrink-0" />
                 </button>
               ))}
             </div>
@@ -201,6 +219,7 @@ export const ChatContainer: React.FC = () => {
         >
           <Send className="w-4 h-4" />
         </button>
+        <span className="sr-only">Press Enter to send, or Shift and Enter for a new line.</span>
       </form>
     </div>
   );

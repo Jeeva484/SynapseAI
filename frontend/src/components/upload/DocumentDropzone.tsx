@@ -3,15 +3,24 @@
 import React, { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { UploadCloud, CheckCircle2, AlertCircle, Loader2, FileText } from "lucide-react";
+import type { FileRejection } from "react-dropzone";
 
 export const DocumentDropzone: React.FC = () => {
   const [status, setStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
   const [filename, setFilename] = useState("");
 
-  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+  const onDrop = useCallback(async (acceptedFiles: File[], fileRejections: FileRejection[]) => {
     const file = acceptedFiles[0];
-    if (!file) return;
+    if (!file) {
+      const rejection = fileRejections[0];
+      if (rejection) {
+        setFilename(rejection.file.name);
+        setStatus("error");
+        setMessage("Choose a PDF, TXT, or Markdown file.");
+      }
+      return;
+    }
 
     setStatus("uploading");
     setFilename(file.name);
@@ -25,13 +34,16 @@ export const DocumentDropzone: React.FC = () => {
         body: formData,
       });
 
-      if (!response.ok) throw new Error("Upload failed");
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(`Upload failed (${response.status})${detail ? `: ${detail}` : "."}`);
+      }
       const data = await response.json();
       setStatus("success");
       setMessage(`Ready — ${data.chunks} sections indexed`);
-    } catch (err: any) {
+    } catch (err) {
       setStatus("error");
-      setMessage(err.message || "Failed to process document");
+      setMessage(err instanceof Error ? err.message : "Failed to process document.");
     }
   }, []);
 

@@ -38,6 +38,16 @@ body {
   text-transform: uppercase;
 }
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; }
+.site-nav-link, .footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 13px;
+  transition: color .2s ease;
+}
+.site-nav-link:hover, .footer-link:hover { color: #e2e8f0; }
+.site-footer { border-top: 1px solid rgba(148, 163, 184, .1); }
 
 .button-primary, .button-secondary {
   display: inline-flex;
@@ -154,6 +164,21 @@ body {
 }
 .studio-main { min-width: 0; padding: 16px; }
 .icon-button { display: grid; height: 36px; width: 36px; place-items: center; border: 1px solid rgba(148, 163, 184, .12); border-radius: 8px; color: #94a3b8; }
+.icon-button:hover { border-color: rgba(167, 139, 250, .35); color: #c4b5fd; }
+.studio-nav { display: grid; gap: 4px; }
+.studio-nav-link {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 9px;
+  padding: 0 11px;
+  color: #94a3b8;
+  font-size: 12px;
+  transition: .2s ease;
+}
+.studio-nav-link:hover { background: rgba(255, 255, 255, .035); color: #e2e8f0; }
+.studio-nav-active { background: rgba(124, 58, 237, .12); color: #c4b5fd; }
 
 .upload-zone {
   display: flex;
@@ -216,15 +241,20 @@ body {
 .empty-chat > p { margin-top: 8px; color: #64748b; font-size: 13px; }
 .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 22px; }
 .suggestions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   border: 1px solid rgba(148, 163, 184, .12);
-  border-radius: 999px;
+  border-radius: 10px;
   background: rgba(24, 24, 27, .7);
   padding: 9px 12px;
   color: #94a3b8;
   font-size: 12px;
+  text-align: left;
   transition: .2s ease;
 }
-.suggestions button:hover { border-color: rgba(167, 139, 250, .32); color: #c4b5fd; }
+.suggestions button:hover { border-color: rgba(167, 139, 250, .32); background: rgba(124, 58, 237, .08); color: #c4b5fd; }
+.suggestion-arrow { margin-left: auto; opacity: .5; }
 .message-bubble {
   max-width: min(720px, 78%);
   border-radius: 12px;
@@ -290,6 +320,11 @@ body {
 .send-button:hover:not(:disabled) { background: #7c6cf0; }
 .send-button:disabled { cursor: not-allowed; opacity: .35; }
 
+:where(a, button, textarea, [role="button"]):focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 3px;
+}
+
 @media (max-width: 767px) {
   .demo-grid { grid-template-columns: 115px 1fr; min-height: 300px; }
   .demo-grid aside { padding: 14px 8px; }
@@ -303,5 +338,6 @@ body {
   .chat-messages { padding: 16px 12px; }
   .chat-header { padding: 0 12px; }
   .message-bubble { max-width: 84%; }
-  .suggestions { flex-direction: column; }
+  .suggestions { width: min(100%, 360px); flex-direction: column; }
+  .suggestions button { width: 100%; }
 }

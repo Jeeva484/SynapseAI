@@ -3,12 +3,14 @@ import {
   ArrowRight,
   BookOpen,
   BrainCircuit,
+  ExternalLink,
   FileCheck2,
   MessageSquareText,
   Search,
-  ShieldCheck,
   UploadCloud,
 } from "lucide-react";
+
+const apiDocsUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/docs`;
 
 export default function HomePage() {
   return (
@@ -20,13 +22,16 @@ export default function HomePage() {
           </div>
           <span className="text-lg font-bold tracking-tight text-white">SynapseAI</span>
         </Link>
-        <Link
-          href="/chat"
-          className="button-secondary hidden sm:inline-flex"
-        >
-          Open workspace
-          <ArrowRight className="h-4 w-4" />
-        </Link>
+        <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-5">
+          <a href="#how-it-works" className="site-nav-link hidden sm:inline-flex">
+            How it works
+          </a>
+          <Link href="/chat" className="button-secondary">
+            <MessageSquareText className="h-4 w-4" />
+            <span className="hidden sm:inline">Open workspace</span>
+            <span className="sm:hidden">Workspace</span>
+          </Link>
+        </nav>
       </header>
 
       <main className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
@@ -40,8 +45,8 @@ export default function HomePage() {
               Answers grounded in <span className="text-gradient">your knowledge.</span>
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-400">
-              Upload documents, search their meaning, and ask precise questions.
-              SynapseAI retrieves relevant context before every response.
+              Upload a PDF or text document, then ask questions about its contents.
+              SynapseAI finds related passages and gives you a clear place to explore them.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link href="/chat" className="button-primary">
@@ -49,6 +54,7 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a href="#how-it-works" className="button-secondary">
+                <BookOpen className="h-4 w-4" />
                 See how it works
               </a>
             </div>
@@ -57,18 +63,18 @@ export default function HomePage() {
           <div className="hero-demo" aria-label="SynapseAI workspace preview">
             <div className="demo-topbar">
               <div className="flex gap-1.5"><span /><span /><span /></div>
-              <div className="demo-status"><span /> SynapseAI is ready</div>
+              <div className="demo-status"><span /> Example workspace</div>
             </div>
             <div className="demo-grid">
               <aside>
-                <p className="demo-label">SOURCE DOCUMENTS</p>
+                <p className="demo-label">SAMPLE DOCUMENTS</p>
                 <div className="demo-file">
                   <FileCheck2 className="h-4 w-4 text-violet-400" />
-                  <div><strong>Research.pdf</strong><small>24 indexed sections</small></div>
+                  <div><strong>Research.pdf</strong><small>Example document</small></div>
                 </div>
                 <div className="demo-file">
                   <FileCheck2 className="h-4 w-4 text-violet-400" />
-                  <div><strong>Guide.txt</strong><small>12 indexed sections</small></div>
+                  <div><strong>Project-notes.txt</strong><small>Example document</small></div>
                 </div>
               </aside>
               <div className="demo-chat">
@@ -80,7 +86,7 @@ export default function HomePage() {
                   The documents recommend improving retrieval quality,
                   validating answers against sources, and documenting the final workflow.
                 </div>
-                <div className="demo-source"><BookOpen className="h-3.5 w-3.5" /> 3 sources cited</div>
+                <div className="demo-source"><BookOpen className="h-3.5 w-3.5" /> Example answer preview</div>
               </div>
             </div>
           </div>
@@ -88,14 +94,14 @@ export default function HomePage() {
 
         <section id="how-it-works" className="border-t border-white/7 py-16 sm:py-20">
           <div className="mb-10 text-center">
-            <p className="section-kicker">Simple workflow</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">From document to answer in three steps</h2>
+            <p className="section-kicker">Easy to get started</p>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">Your documents, one simple workflow</h2>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             {[
-              { icon: UploadCloud, number: "01", title: "Upload", text: "Add a PDF or text file to build your private knowledge base." },
-              { icon: Search, number: "02", title: "Retrieve", text: "SynapseAI finds the sections most relevant to your question." },
-              { icon: MessageSquareText, number: "03", title: "Ask", text: "Receive a focused answer with source context and citations." },
+              { icon: UploadCloud, number: "01", title: "Add a document", text: "Upload a PDF, TXT, or Markdown file in the workspace." },
+              { icon: Search, number: "02", title: "Ask a question", text: "Choose a suggestion or write a question about your document." },
+              { icon: MessageSquareText, number: "03", title: "Explore the answer", text: "Review the response and any matching document sources." },
             ].map((step) => (
               <article key={step.number} className="feature-card">
                 <div className="flex items-center justify-between">
@@ -122,6 +128,18 @@ export default function HomePage() {
           </div>
         </section>
       </main>
+      <footer className="site-footer">
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p className="text-xs text-slate-500">SynapseAI · Ask questions about your documents.</p>
+          <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link href="/" className="footer-link">Home</Link>
+            <Link href="/chat" className="footer-link">Workspace</Link>
+            <a href={apiDocsUrl} target="_blank" rel="noreferrer" className="footer-link">
+              API docs <ExternalLink className="h-3 w-3" />
+            </a>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }
