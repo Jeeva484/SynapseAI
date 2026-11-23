@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Bot, User as UserIcon } from "lucide-react";
+import { Send, Bot, User as UserIcon, RotateCcw, Sparkles } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
 interface Message {
@@ -14,6 +14,7 @@ export const ChatContainer: React.FC = () => {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [sources, setSources] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -78,6 +79,11 @@ export const ChatContainer: React.FC = () => {
               }
               return next;
             });
+          } else if (event === "sources" && data) {
+            const sourceList = JSON.parse(data);
+            setSources(sourceList.map((source: { filename?: string }) => source.filename).filter(Boolean));
+          } else if (event === "error") {
+            throw new Error(JSON.parse(data));
           }
         }
       }
@@ -92,11 +98,39 @@ export const ChatContainer: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 rounded-lg border border-zinc-800">
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+    <div className="chat-shell">
+      <header className="chat-header">
+        <div>
+          <h1 className="text-sm font-semibold text-white">Knowledge assistant</h1>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {loading ? "Searching and writing..." : "Ready for your question"}
+          </p>
+        </div>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Start a new conversation"
+            onClick={() => { setMessages([]); setSources([]); setConversationId(null); }}
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+        )}
+      </header>
+
+      <div className="chat-messages">
         {messages.length === 0 && (
-          <div className="text-center py-20 text-zinc-500 text-sm">
-            Ready to analyze documents. Type a query below!
+          <div className="empty-chat">
+            <div className="empty-icon"><Sparkles className="h-5 w-5" /></div>
+            <h2>What would you like to understand?</h2>
+            <p>Upload a document, then ask a question about its contents.</p>
+            <div className="suggestions">
+              {["Summarize the main findings", "What are the key recommendations?", "Explain the most important terms"].map((suggestion) => (
+                <button type="button" key={suggestion} onClick={() => setInput(suggestion)}>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {messages.map((m, idx) => (
@@ -110,10 +144,10 @@ export const ChatContainer: React.FC = () => {
               </div>
             )}
             <div
-              className={`max-w-[80%] rounded-lg p-3 text-sm ${
+              className={`message-bubble ${
                 m.role === "user"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-zinc-900 border border-zinc-800 text-zinc-200"
+                  ? "message-user"
+                  : "message-assistant"
               }`}
             >
               <ReactMarkdown>{m.content}</ReactMarkdown>
@@ -128,18 +162,33 @@ export const ChatContainer: React.FC = () => {
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="p-4 border-t border-zinc-800 flex gap-2">
-        <input
-          type="text"
+      {sources.length > 0 && (
+        <div className="source-strip">
+          <span>Sources</span>
+          {Array.from(new Set(sources)).map((source) => (
+            <strong key={source}>{source}</strong>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="chat-composer">
+        <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask a question about your knowledge base..."
-          className="flex-1 bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder="Ask a question about your documents..."
+          rows={1}
         />
         <button
           type="submit"
-          disabled={loading}
-          className="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-md transition-colors disabled:opacity-50"
+          disabled={loading || !input.trim()}
+          aria-label="Send message"
+          className="send-button"
         >
           <Send className="w-4 h-4" />
         </button>

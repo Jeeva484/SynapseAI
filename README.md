@@ -4,6 +4,47 @@ SynapseAI is a document Q&A application with a FastAPI backend and a Next.js
 frontend. It supports account registration, document uploads, retrieval, and
 streamed chat responses.
 
+## Quick start
+
+The fastest supported setup uses Docker Compose:
+
+```sh
+cp .env.example .env
+# Edit .env before starting: replace placeholder passwords and secrets.
+docker compose up --build
+```
+
+Then open:
+
+- **Application:** <http://localhost:3002>
+- **Knowledge workspace:** <http://localhost:3002/chat>
+- **API status:** <http://localhost:8000/api/v1/system/status>
+- **Interactive API docs:** <http://localhost:8000/api/v1/docs>
+
+Stop the stack with `docker compose down`.
+
+## Using the application
+
+1. Open the knowledge workspace at <http://localhost:3002/chat>.
+2. Upload one PDF, TXT, or Markdown file from the **Knowledge base** panel.
+3. Wait for the status to show that the sections have been indexed.
+4. Enter a specific question in the message box.
+5. Press **Enter** to send; use **Shift+Enter** for a new line.
+6. Review the answer and its source filenames.
+
+You can reset the current conversation with the reset control in the chat header.
+
+## Troubleshooting
+
+- **The page does not open:** verify with `docker compose ps`, then inspect
+  `docker compose logs --tail=100 frontend`.
+- **The upload or chat request fails:** verify the API at
+  <http://localhost:8000/api/v1/system/status>.
+- **Port 3002 is occupied:** stop the process using that port or change the
+  frontend mapping in `docker-compose.yml`.
+- **Database or secrets fail validation:** ensure `.env` contains unique values
+  and that `DATABASE_URL` matches `POSTGRES_PASSWORD`.
+
 ## Project layout
 
 - `backend/` — FastAPI API, document ingestion, and file-backed vector search.

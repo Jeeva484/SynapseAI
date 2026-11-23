@@ -26,12 +26,6 @@ services:
       - "127.0.0.1:6334:6334"
     volumes:
       - qdrant_data:/qdrant/storage
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6333/readyz || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
   backend:
     build:
       context: ./backend
@@ -40,8 +34,6 @@ services:
     restart: unless-stopped
     depends_on:
       postgres:
-        condition: service_healthy
-      qdrant:
         condition: service_healthy
     env_file:
       - .env
@@ -65,6 +57,8 @@ services:
       - backend
     env_file:
       - .env
+    environment:
+      PORT: 3000
     ports:
       - "127.0.0.1:3002:3000"
 
