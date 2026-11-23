@@ -39,7 +39,9 @@ You can reset the current conversation with the reset control in the chat header
 - **The page does not open:** verify with `docker compose ps`, then inspect
   `docker compose logs --tail=100 frontend`.
 - **The upload or chat request fails:** verify the API at
-  <http://localhost:8000/api/v1/system/status>.
+  <http://localhost:8000/api/v1/system/status>. For browser requests, ensure
+  `CORS_ORIGINS` includes the exact frontend origin (for example,
+  `http://localhost:3002`).
 - **Port 3002 is occupied:** stop the process using that port or change the
   frontend mapping in `docker-compose.yml`.
 - **Database or secrets fail validation:** ensure `.env` contains unique values

@@ -40,7 +40,10 @@ export const ChatContainer: React.FC = () => {
         }),
       });
 
-      if (!response.ok) throw new Error("Stream connection failed");
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(`The chat API returned ${response.status}${detail ? `: ${detail}` : "."}`);
+      }
 
       const serverConvId = response.headers.get("X-Conversation-Id");
       if (serverConvId) setConversationId(serverConvId);
@@ -88,9 +91,15 @@ export const ChatContainer: React.FC = () => {
         }
       }
     } catch (err) {
+      const errorMessage =
+        err instanceof TypeError
+          ? "Unable to reach the chat API. Check that the backend is running and allows this site in CORS settings."
+          : err instanceof Error
+            ? err.message
+            : "An unexpected error occurred while contacting the chat API.";
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "Error: Failed to fetch response." },
+        { role: "assistant", content: `Sorry, I couldn't complete that request. ${errorMessage}` },
       ]);
     } finally {
       setLoading(false);

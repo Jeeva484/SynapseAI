@@ -39,6 +39,7 @@ services:
       - .env
     environment:
       VECTOR_STORE_PATH: /data/synapse_vectors.json
+      CORS_ORIGINS: http://localhost:3002,http://127.0.0.1:3002
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
