@@ -21,6 +21,7 @@ node_modules/
 out/
 coverage/
 npm-debug.log*
+*.tsbuildinfo
 
 # Editor and OS files
 .DS_Store

@@ -22,14 +22,17 @@ export default function HomePage() {
           </div>
           <span className="text-lg font-bold tracking-tight text-white">SynapseAI</span>
         </Link>
-        <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-5">
-          <a href="#how-it-works" className="site-nav-link hidden sm:inline-flex">
+        <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-4">
+          <a href="#how-it-works" className="site-nav-link hidden md:inline-flex">
             How it works
           </a>
-          <Link href="/chat" className="button-secondary">
+          <Link href="/login" className="site-nav-link hidden sm:inline-flex">
+            Sign in
+          </Link>
+          <Link href="/dashboard" className="button-secondary">
             <MessageSquareText className="h-4 w-4" />
-            <span className="hidden sm:inline">Open workspace</span>
-            <span className="sm:hidden">Workspace</span>
+            <span className="hidden sm:inline">Open Dashboard</span>
+            <span className="sm:hidden">Dashboard</span>
           </Link>
         </nav>
       </header>
@@ -49,14 +52,18 @@ export default function HomePage() {
               SynapseAI finds related passages and gives you a clear place to explore them.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link href="/chat" className="button-primary">
-                Start asking
+              <Link href="/dashboard" className="button-primary">
+                Open Dashboard
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <a href="#how-it-works" className="button-secondary">
+              <Link href="/chat" className="button-secondary">
+                <MessageSquareText className="h-4 w-4" />
+                Try AI Assistant
+              </Link>
+              <Link href="/register" className="button-secondary">
                 <BookOpen className="h-4 w-4" />
-                See how it works
-              </a>
+                Create account
+              </Link>
             </div>
           </div>
 

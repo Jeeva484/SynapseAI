@@ -25,14 +25,15 @@ Stop the stack with `docker compose down`.
 
 ## Using the application
 
-1. Open the knowledge workspace at <http://localhost:3002/chat>.
-2. Upload one PDF, TXT, or Markdown file from the **Knowledge base** panel.
-3. Wait for the status to show that the sections have been indexed.
-4. Enter a specific question in the message box.
-5. Press **Enter** to send; use **Shift+Enter** for a new line.
-6. Review the answer and its source filenames.
-
-You can reset the current conversation with the reset control in the chat header.
+1. Open <http://localhost:3002> (or **Dashboard** at <http://localhost:3002/dashboard>).
+2. Optionally create an account at `/register` or sign in at `/login` to save your documents and conversation history across sessions (guest mode also works immediately).
+3. Go to **Documents** (<http://localhost:3002/documents>) or use the **Docs** panel in **AI Assistant** (<http://localhost:3002/chat>) to upload a PDF, TXT, or Markdown file (up to 20 MB).
+4. Wait for the status to show that the sections have been indexed.
+5. Ask a question in **AI Assistant** (<http://localhost:3002/chat>):
+   - Press **Enter** to send; use **Shift+Enter** for a new line.
+   - Click **Stop** to cancel generation mid-stream, **Copy** to copy an answer, or **New chat** to start fresh.
+   - Click any **Source** chip below an AI response to inspect the retrieved passage and similarity score.
+6. Manage your account, optional OpenAI API key, model, temperature, Top-K retrieval count, and live backend health in **Settings** (<http://localhost:3002/settings>).
 
 ## Troubleshooting
 
@@ -132,17 +133,16 @@ databases, vector indexes, virtual environments, and frontend build output.
 **No public deployment yet.** `localhost` is only reachable on the machine
 running the app.
 
-### Deploy a free demo on Render
+### Deploy a free live demo on Render
 
-[Deploy this repository to Render](https://render.com/deploy?repo=https://github.com/Jeeva484/SynapseAI)
-using the Blueprint in `render.yaml`. It creates a frontend, API, and PostgreSQL
-database. Render assigns the public app URL after deployment; this link does not
-deploy the app by itself.
+1. Click **[Deploy this repository to Render](https://render.com/deploy?repo=https://github.com/Jeeva484/SynapseAI)** using the Blueprint in `render.yaml`.
+2. Render creates three resources automatically:
+   - `synapseai-demo-api` (FastAPI Python web service)
+   - `synapseai-demo-web` (Next.js Node web service)
+   - `synapseai-demo-db` (PostgreSQL 16 database)
+3. Once deployed, verify that the URLs match across environment variables:
+   - On `synapseai-demo-api`: set `CORS_ORIGINS` to your live `synapseai-demo-web` URL (for example `https://synapseai-demo-web.onrender.com`).
+   - On `synapseai-demo-web`: set `NEXT_PUBLIC_API_URL` and `INTERNAL_API_URL` to your live `synapseai-demo-api` URL + `/api/v1`, and `NEXTAUTH_URL` to your live `synapseai-demo-web` URL.
+4. To enable OpenAI-powered chat on the server, add `OPENAI_API_KEY` to `synapseai-demo-api` in Render (or users can enter their own key in **Settings**). Never commit API keys to GitHub.
 
-To enable AI-powered chat, add `OPENAI_API_KEY` to the `synapseai-demo-api`
-service's environment variables in Render. Never commit the key to GitHub.
-
-This free configuration is only for a demo: services can sleep when idle, the
-free database expires after 30 days, and the vector index is on ephemeral
-storage and can be lost when the API restarts or redeploys. Do not store
-important or production data in this deployment.
+This free configuration is for demo use: services can sleep when idle, the free database expires after 30 days, and the local vector index file is stored on ephemeral disk. Do not store important or production data in this deployment.
