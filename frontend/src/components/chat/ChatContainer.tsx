@@ -19,6 +19,7 @@ import {
   Loader2,
   MessageSquarePlus,
   PanelLeft,
+  RotateCcw,
   Send,
   Sparkles,
   Square,
@@ -103,7 +104,7 @@ export const ChatContainer: React.FC = () => {
 
   useEffect(() => {
     if (authStatus !== "loading") {
-      loadSidebarData();
+      queueMicrotask(() => void loadSidebarData());
     }
   }, [authStatus, loadSidebarData]);
 
@@ -137,7 +138,7 @@ export const ChatContainer: React.FC = () => {
 
   useEffect(() => {
     if (initialConvParam && accessToken) {
-      loadConversation(initialConvParam);
+      queueMicrotask(() => void loadConversation(initialConvParam));
     }
   }, [initialConvParam, accessToken, loadConversation]);
 
@@ -186,12 +187,18 @@ export const ChatContainer: React.FC = () => {
     }
   };
 
-  const sendMessage = async (rawQuery: string) => {
+  const sendMessage = async (
+    rawQuery: string,
+    options: { skipUser?: boolean; regenerateMessageId?: string } = {}
+  ) => {
     const query = rawQuery.trim();
     if (!query || loading) return;
 
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: query }]);
+    const pendingUserId = crypto.randomUUID();
+    if (!options.skipUser) {
+      setMessages((prev) => [...prev, { id: pendingUserId, role: "user", content: query }]);
+    }
     setLoading(true);
 
     const controller = new AbortController();
@@ -206,10 +213,11 @@ export const ChatContainer: React.FC = () => {
         body: JSON.stringify({
           message: query,
           conversation_id: conversationId,
+          provider: settings.provider,
           model: settings.model,
           temperature: settings.temperature,
           top_k: settings.topK,
-          api_key: settings.openaiApiKey || undefined,
+          regenerate_message_id: options.regenerateMessageId,
         }),
       });
 
@@ -222,6 +230,16 @@ export const ChatContainer: React.FC = () => {
 
       const serverConvId = response.headers.get("X-Conversation-Id");
       if (serverConvId) setConversationId(serverConvId);
+      const serverUserMessageId = response.headers.get("X-User-Message-Id");
+      if (serverUserMessageId && !options.skipUser) {
+        setMessages((prev) =>
+          prev.map((message) =>
+            message.id === pendingUserId
+              ? { ...message, id: serverUserMessageId }
+              : message
+          )
+        );
+      }
 
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
@@ -308,6 +326,19 @@ export const ChatContainer: React.FC = () => {
       abortRef.current = null;
       setLoading(false);
     }
+  };
+
+  const handleRegenerate = (assistantIndex: number) => {
+    const userIndex = messages
+      .slice(0, assistantIndex)
+      .findLastIndex((message) => message.role === "user");
+    if (userIndex < 0) return;
+    const userMessage = messages[userIndex];
+    setMessages((prev) => prev.slice(0, userIndex + 1));
+    void sendMessage(userMessage.content, {
+      skipUser: true,
+      regenerateMessageId: accessToken ? userMessage.id : undefined,
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -555,6 +586,8 @@ export const ChatContainer: React.FC = () => {
             ) : (
               messages.map((m, idx) => {
                 const isUser = m.role === "user";
+                const canRegenerate =
+                  !isUser && !messages.slice(idx + 1).some((message) => message.role === "user");
                 const isStreamingEmpty =
                   loading && !isUser && idx === messages.length - 1 && !m.content;
 
@@ -633,6 +666,19 @@ export const ChatContainer: React.FC = () => {
                               </>
                             )}
                           </button>
+                          {canRegenerate && (
+                            <button
+                              type="button"
+                              onClick={() => handleRegenerate(idx)}
+                              disabled={loading}
+                              aria-label="Regenerate response"
+                              title="Regenerate response"
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-slate-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              <span>Regenerate</span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>

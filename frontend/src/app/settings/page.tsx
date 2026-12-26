@@ -34,7 +34,23 @@ interface SystemStatus {
   vector_engine: string;
   vector_count: number;
   openai_configured: boolean;
+  default_provider: "ollama" | "openai";
   default_model: string;
+  ollama: {
+    status: "online" | "offline";
+    models: string[];
+    chat_model: string;
+    embedding_model: string;
+    chat_model_available?: boolean;
+    embedding_model_available?: boolean;
+    error?: string;
+  };
+  qdrant: { status: string; points?: number; error?: string };
+}
+
+interface ModelCatalog {
+  ollama: { status: "online" | "offline"; models: string[]; error?: string };
+  openai: { models: string[]; server_key_configured: boolean };
 }
 
 export default function SettingsPage() {
@@ -43,15 +59,39 @@ export default function SettingsPage() {
   const [showKey, setShowKey] = useState(false);
   const [savedNotice, setSavedNotice] = useState("");
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
+  const [modelCatalog, setModelCatalog] = useState<ModelCatalog | null>(null);
   const [statusError, setStatusError] = useState(false);
 
   useEffect(() => {
-    setAiSettings(getStoredSettings());
-    fetch(`${API_URL}/system/status`)
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data) => setSystemStatus(data))
-      .catch(() => setStatusError(true));
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setAiSettings(getStoredSettings());
+    });
+    Promise.all([
+      fetch(`${API_URL}/system/status`),
+      fetch(`${API_URL}/system/models`),
+    ])
+      .then(async ([statusResponse, modelsResponse]) => {
+        if (!statusResponse.ok) throw new Error("System status unavailable.");
+        const status = await statusResponse.json();
+        const models = modelsResponse.ok ? await modelsResponse.json() : null;
+        if (active) {
+          setSystemStatus(status);
+          setModelCatalog(models);
+        }
+      })
+      .catch(() => {
+        if (active) setStatusError(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const availableModels =
+    aiSettings.provider === "ollama"
+      ? modelCatalog?.ollama.models || [DEFAULT_AI_SETTINGS.model]
+      : modelCatalog?.openai.models || ["gpt-4o-mini", "gpt-4o"];
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,6 +194,37 @@ export default function SettingsPage() {
 
           <form onSubmit={handleSave} className="mt-5 space-y-5">
             <div>
+              <label htmlFor="provider-select" className="mb-1.5 block text-xs font-medium text-slate-300">
+                AI provider
+              </label>
+              <select
+                id="provider-select"
+                value={aiSettings.provider}
+                onChange={(e) => {
+                  const provider = e.target.value === "openai" ? "openai" : "ollama";
+                  const models = provider === "ollama"
+                    ? modelCatalog?.ollama.models
+                    : modelCatalog?.openai.models;
+                  setAiSettings((prev) => ({
+                    ...prev,
+                    provider,
+                    model: models?.[0] || (provider === "ollama" ? "llama3.2" : "gpt-4o-mini"),
+                  }));
+                }}
+                className="h-10 w-full rounded-xl border border-white/[0.12] bg-[#181a24] px-3 text-sm text-white focus:border-violet-400 focus:outline-none"
+              >
+                <option value="ollama">Ollama (local, no API key)</option>
+                <option value="openai">OpenAI (optional)</option>
+              </select>
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                {aiSettings.provider === "ollama"
+                  ? `Local Ollama status: ${systemStatus?.ollama.status || "checking"}`
+                  : "OpenAI requests are sent only when this provider is selected."}
+              </p>
+            </div>
+
+            {aiSettings.provider === "openai" && (
+            <div>
               <label htmlFor="openai-key" className="mb-1.5 block text-xs font-medium text-slate-300">
                 OpenAI API Key (optional)
               </label>
@@ -183,6 +254,7 @@ export default function SettingsPage() {
                 <code className="rounded bg-white/[0.06] px-1">X-OpenAI-Key</code> header.
               </p>
             </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
@@ -195,9 +267,12 @@ export default function SettingsPage() {
                   onChange={(e) => setAiSettings((prev) => ({ ...prev, model: e.target.value }))}
                   className="h-10 w-full rounded-xl border border-white/[0.12] bg-[#181a24] px-3 text-sm text-white focus:border-violet-400 focus:outline-none"
                 >
-                  <option value="gpt-4o">gpt-4o</option>
-                  <option value="gpt-4o-mini">gpt-4o-mini</option>
-                  <option value="gpt-4-turbo">gpt-4-turbo</option>
+                  {!availableModels.includes(aiSettings.model) && (
+                    <option value={aiSettings.model}>{aiSettings.model}</option>
+                  )}
+                  {availableModels.map((model) => (
+                    <option key={model} value={model}>{model}</option>
+                  ))}
                 </select>
               </div>
 
@@ -314,15 +389,35 @@ export default function SettingsPage() {
               </div>
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
                 <p className="text-[11px] uppercase tracking-wider text-slate-400">Database</p>
-                <p className="mt-1 text-sm font-medium text-slate-200">{systemStatus.database}</p>
+                <p className="mt-1 text-sm font-medium text-slate-200">
+                  {systemStatus.database === "online" ? "Connected" : "Offline"}
+                </p>
               </div>
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-                <p className="text-[11px] uppercase tracking-wider text-slate-400">Server OpenAI Key</p>
+              <p className="text-[11px] uppercase tracking-wider text-slate-400">Ollama</p>
                 <p className="mt-1 text-sm font-medium text-slate-200">
-                  {systemStatus.openai_configured
-                    ? `Configured (${systemStatus.default_model})`
-                    : "Not set on server (local fallback or user key)"}
+                {systemStatus.ollama.status === "online"
+                  ? `${systemStatus.ollama.chat_model}${systemStatus.ollama.chat_model_available ? "" : " (model not installed)"}`
+                  : systemStatus.ollama.error || "Offline"}
                 </p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Embeddings: {systemStatus.ollama.embedding_model}
+                {systemStatus.ollama.embedding_model_available === false ? " (not installed)" : ""}
+              </p>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+              <p className="text-[11px] uppercase tracking-wider text-slate-400">Qdrant</p>
+              <p className="mt-1 text-sm font-medium text-slate-200">
+                {systemStatus.qdrant.status} · {systemStatus.vector_count} vectors
+              </p>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+              <p className="text-[11px] uppercase tracking-wider text-slate-400">OpenAI</p>
+              <p className="mt-1 text-sm font-medium text-slate-200">
+                {systemStatus.openai_configured
+                  ? `Server key configured (${systemStatus.default_provider === "openai" ? systemStatus.default_model : "optional"})`
+                  : "Optional; no server key configured"}
+              </p>
               </div>
             </div>
           )}

@@ -60,7 +60,7 @@ export default function DocumentsPage() {
 
   useEffect(() => {
     if (authStatus !== "loading") {
-      fetchDocuments();
+      queueMicrotask(() => void fetchDocuments());
     }
   }, [authStatus, fetchDocuments]);
 

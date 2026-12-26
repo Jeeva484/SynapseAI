@@ -1,57 +1,63 @@
-import re
-import zlib
-from typing import Tuple
+from io import BytesIO
+from pathlib import PurePath
+from zipfile import BadZipFile
+
+from docx import Document as WordDocument
+from docx.opc.exceptions import PackageNotFoundError
+from pypdf import PdfReader
+from pypdf.errors import EmptyFileError, PdfReadError
+
+
+class DocumentParseError(ValueError):
+    pass
+
 
 class DocumentParser:
-    @staticmethod
-    def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
-        """
-        Robust stream extraction for unencrypted standard PDF streams
-        without relying on heavy third-party system dependencies.
-        """
-        extracted = []
-        # Pattern to locate PDF object stream data
-        stream_pattern = re.compile(rb'stream[\r\n]+(.*?)[\r\n]+endstream', re.DOTALL)
-        for match in stream_pattern.finditer(pdf_bytes):
-            stream_data = match.group(1)
-            # Try FlateDecode (zlib decompress)
-            decompressed = None
-            try:
-                decompressed = zlib.decompress(stream_data)
-            except Exception:
-                try:
-                    decompressed = zlib.decompress(stream_data, -15)
-                except Exception:
-                    decompressed = stream_data
+    supported_extensions = {".pdf", ".txt", ".md", ".docx"}
 
-            if decompressed:
-                # Extract text within parentheses in PDF operators (e.g., (text) Tj or [(t)(e)(x)(t)] TJ)
-                text_matches = re.findall(rb'\((.*?)\)\s*(?:Tj|TJ|\')', decompressed)
-                for tm in text_matches:
-                    try:
-                        clean = tm.decode('utf-8', errors='ignore')
-                        clean = clean.replace('\\n', '\n').replace('\\r', ' ').replace('\\t', ' ')
-                        if clean.strip():
-                            extracted.append(clean)
-                    except Exception:
-                        continue
+    @classmethod
+    def parse_file(cls, filename: str, content: bytes) -> str:
+        extension = PurePath(filename).suffix.lower()
+        if extension not in cls.supported_extensions:
+            raise DocumentParseError("Unsupported file type. Upload a PDF, TXT, Markdown, or DOCX file.")
+        if not content:
+            raise DocumentParseError("The uploaded document is empty.")
 
-        text = " ".join(extracted)
-        # If stream parsing returned little text, fallback to ASCII/UTF-8 string scanning
-        if len(text.strip()) < 50:
-            raw_strings = re.findall(rb'[A-Za-z0-9 .,:;!?\'"\(\)\-\_\n]{4,}', pdf_bytes)
-            text = " ".join([s.decode('latin-1', errors='ignore') for s in raw_strings if not s.startswith(rb'/')])
-
-        return text.strip()
-
-    @staticmethod
-    def parse_file(filename: str, content: bytes) -> str:
-        lower = filename.lower()
-        if lower.endswith(".pdf"):
-            return DocumentParser.extract_text_from_pdf_bytes(content)
         try:
-            return content.decode("utf-8")
-        except UnicodeDecodeError:
-            return content.decode("latin-1", errors="ignore")
+            if extension == ".pdf":
+                reader = PdfReader(BytesIO(content), strict=False)
+                if reader.is_encrypted:
+                    raise DocumentParseError("Encrypted PDFs are not supported.")
+                text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            elif extension == ".docx":
+                document = WordDocument(BytesIO(content))
+                text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+                for table in document.tables:
+                    text += "\n" + "\n".join(
+                        " | ".join(cell.text for cell in row.cells) for row in table.rows
+                    )
+            else:
+                text = content.decode("utf-8-sig")
+        except DocumentParseError:
+            raise
+        except (
+            UnicodeDecodeError,
+            OSError,
+            ValueError,
+            KeyError,
+            BadZipFile,
+            PackageNotFoundError,
+            PdfReadError,
+            EmptyFileError,
+        ) as exc:
+            raise DocumentParseError(
+                f"Could not read this {extension[1:].upper()} document. Verify that the file is valid and not corrupted."
+            ) from exc
+
+        cleaned = text.replace("\x00", "").strip()
+        if not cleaned:
+            raise DocumentParseError("No readable text was found in the document.")
+        return cleaned
+
 
 document_parser = DocumentParser()

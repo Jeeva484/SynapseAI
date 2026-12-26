@@ -1,148 +1,327 @@
 # SynapseAI
 
-SynapseAI is a document Q&A application with a FastAPI backend and a Next.js
-frontend. It supports account registration, document uploads, retrieval, and
-streamed chat responses.
+SynapseAI is a local-first document question-answering workspace. Upload PDF,
+TXT, Markdown, or DOCX files, retrieve semantically relevant passages, and ask
+questions with streamed, source-grounded answers. Ollama is the default AI
+provider; OpenAI is optional and is never selected as an automatic fallback.
 
-## Quick start
+## Problem and features
 
-The fastest supported setup uses Docker Compose:
+People often need answers from a collection of notes and reports without
+manually searching each file. SynapseAI indexes uploaded text and shows the
+passages used by the answer.
+
+- Ollama chat with `llama3.2` and local `nomic-embed-text` embeddings.
+- Optional OpenAI chat, explicitly selected in Settings.
+- Streaming chat, stop and regenerate controls, saved conversations for signed-in users.
+- Semantic search and clickable source passages in answers.
+- PDF, TXT, Markdown, and DOCX parsing; bounded, overlapping text chunks.
+- PostgreSQL accounts and conversation history; Qdrant vector storage.
+- Browser-isolated guest workspaces and 20 MB upload limit.
+- Live API, database, Ollama, and Qdrant status.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser[Browser / Next.js UI] -->|REST + SSE| API[FastAPI]
+    API --> Auth[JWT authentication]
+    API --> DB[(PostgreSQL)]
+    API --> Qdrant[(Qdrant)]
+    API --> Parser[PDF / TXT / MD / DOCX parser]
+    Parser --> Chunker[Text chunker]
+    Chunker -->|search_document prefix| Embed[Ollama nomic-embed-text]
+    Embed --> Qdrant
+    API -->|search_query prefix| Embed
+    Qdrant -->|ranked passages + metadata| API
+    API -->|streamed grounded prompt| LLM[Ollama llama3.2]
+    API -. explicitly selected only .-> OpenAI[Optional OpenAI chat API]
+    Ollama[Native Ollama on macOS] --- Embed
+    Ollama --- LLM
+```
+
+### Original and updated design
+
+The repository already had a FastAPI backend, Next.js frontend, PostgreSQL and
+Qdrant Compose services, JWT auth, conversation tables, and an RAG-shaped
+workflow. In practice, the vector store generated hash vectors (or called
+OpenAI) and never inserted points into Qdrant; chat could emit fabricated
+responses when no provider was available; uploads were not retained; and the
+health endpoint did not actually check its database.
+
+The updated flow uses Ollama for chat and embeddings, a dedicated
+model/dimension-specific Qdrant collection, persistent source uploads, and
+explicit provider errors. Existing local JSON vectors are retained and lazily
+re-embedded; existing Qdrant collections are not overwritten.
+
+## Technology stack
+
+- **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS, NextAuth.
+- **Backend:** Python 3.11+, FastAPI, Pydantic, SQLAlchemy, HTTPX.
+- **AI:** Ollama API (`llama3.2`, `nomic-embed-text`); optional OpenAI chat API.
+- **Persistence:** PostgreSQL 16, Qdrant 1.9, persistent Docker volumes.
+- **Files:** `pypdf` and `python-docx`; local text extraction (scanned-PDF OCR is not included).
+
+## Repository layout
+
+```text
+backend/
+  app/
+    api/v1/endpoints/     auth, chat, documents, system
+    core/                 settings, JWT security, guest-session IDs
+    db/                   SQLAlchemy engine and session
+    schemas/              request and response validation
+    services/             AI provider, parsing, RAG, Qdrant
+    static/               legacy backend-served workspace
+  tests/                  focused backend unit tests
+  Dockerfile
+frontend/
+  src/app/                Next.js routes and NextAuth handler
+  src/components/         chat, layout, and document upload UI
+  src/lib/                API client, local preferences, auth
+  Dockerfile
+docker-compose.yml        PostgreSQL, Qdrant, backend, frontend
+.env.example              safe environment template
+.github/workflows/ci.yml  frontend and backend CI checks
+```
+
+## Prerequisites
+
+- macOS with Docker Desktop and Docker Compose v2, or Python 3.11+ and Node.js 20.9+ for local development.
+- Ollama installed and running natively on macOS.
+- At least the Llama 3.2 chat model and Nomic embedding model:
+
+  ```sh
+  ollama pull llama3.2
+  ollama pull nomic-embed-text
+  ollama list
+  curl http://localhost:11434/api/tags
+  ```
+
+Ollama stays on the host. Containers connect to `host.docker.internal:11434`;
+no Ollama container or paid API key is needed.
+
+## Configure environment
+
+Create a local environment file and replace the placeholders before starting:
 
 ```sh
 cp .env.example .env
-# Edit .env before starting: replace placeholder passwords and secrets.
-docker compose up --build
+openssl rand -hex 32
 ```
 
-Then open:
+Set unique values for `SECRET_KEY`, `NEXTAUTH_SECRET`, and `POSTGRES_PASSWORD`.
+Keep `.env` private; it is excluded from Git. For a PostgreSQL URL built by
+Compose, use a password that is URL-safe or URL-encode special characters if
+you later provide a `DATABASE_URL` yourself.
 
-- **Application:** <http://localhost:3002>
-- **Knowledge workspace:** <http://localhost:3002/chat>
-- **API status:** <http://localhost:8000/api/v1/system/status>
-- **Interactive API docs:** <http://localhost:8000/api/v1/docs>
+| Variable | Default / purpose |
+| --- | --- |
+| `LLM_PROVIDER` | `ollama`; choose `openai` only when intended |
+| `OLLAMA_BASE_URL` | Docker: `http://host.docker.internal:11434`; native backend: `http://localhost:11434` |
+| `OLLAMA_MODEL` | `llama3.2` |
+| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` |
+| `OLLAMA_TIMEOUT_SECONDS` | 120 seconds for local model requests |
+| `OPENAI_API_KEY` | Optional server key; blank by default |
+| `OPENAI_MODEL` | Optional-provider default: `gpt-4o-mini` |
+| `QDRANT_URL` | Compose: `http://qdrant:6333`; native backend: `http://localhost:6333` |
+| `DATABASE_BACKEND` | Compose: `postgresql`; native quick start: `sqlite` |
+| `MAX_UPLOAD_BYTES` | 20 MiB |
+| `CHUNK_SIZE`, `CHUNK_OVERLAP` | 700 and 120 characters |
+| `RAG_TOP_K`, `RAG_MIN_SIMILARITY` | 4 passages and 0.25 cosine threshold |
+| `RAG_MAX_CONTEXT_CHARS` | 10,000 characters |
 
-Stop the stack with `docker compose down`.
+The browser stores the optional per-user OpenAI key in local storage and sends
+it only for requests explicitly using the OpenAI provider. Ollama embeddings
+remain local for both chat-provider choices.
 
-## Using the application
+## Start with Docker Compose
 
-1. Open <http://localhost:3002> (or **Dashboard** at <http://localhost:3002/dashboard>).
-2. Optionally create an account at `/register` or sign in at `/login` to save your documents and conversation history across sessions (guest mode also works immediately).
-3. Go to **Documents** (<http://localhost:3002/documents>) or use the **Docs** panel in **AI Assistant** (<http://localhost:3002/chat>) to upload a PDF, TXT, or Markdown file (up to 20 MB).
-4. Wait for the status to show that the sections have been indexed.
-5. Ask a question in **AI Assistant** (<http://localhost:3002/chat>):
-   - Press **Enter** to send; use **Shift+Enter** for a new line.
-   - Click **Stop** to cancel generation mid-stream, **Copy** to copy an answer, or **New chat** to start fresh.
-   - Click any **Source** chip below an AI response to inspect the retrieved passage and similarity score.
-6. Manage your account, optional OpenAI API key, model, temperature, Top-K retrieval count, and live backend health in **Settings** (<http://localhost:3002/settings>).
+1. Confirm the two Ollama models are installed and Ollama responds at
+   `http://localhost:11434/api/tags`.
+2. Configure `.env` as above.
+3. Build and start the services:
+
+   ```sh
+   docker compose up --build -d
+   docker compose ps
+   docker compose logs -f backend frontend
+   ```
+
+4. Open the frontend at <http://localhost:3002>.
+
+Services are bound to loopback: frontend `3002`, API `8000`, PostgreSQL `5432`,
+and Qdrant `6333`/`6334`. Docker persists PostgreSQL, Qdrant, and uploads/vector
+metadata in named volumes. `docker compose down` retains volumes; **do not use
+`docker compose down -v`** unless you explicitly intend to delete them.
+
+### Verified local deployment
+
+The Docker stack was rebuilt and tested on macOS with Docker Desktop:
+
+- All application containers are running and healthy.
+- Ollama is reachable natively at `http://localhost:11434`.
+- `llama3.2` and `nomic-embed-text` are installed and available.
+- The backend reaches Ollama through `host.docker.internal:11434`.
+- PostgreSQL, Qdrant, and the backend health checks pass.
+- The frontend is available at `http://localhost:3002` and responds with HTTP 200.
+- The backend API is available at `http://localhost:8000`.
+- API status reports PostgreSQL, Ollama, and Qdrant as online.
+- OpenAI remains optional and unconfigured by default.
+- Existing Docker volumes and existing uploaded document vectors were preserved.
+
+Useful live checks:
+
+```sh
+docker compose ps
+curl http://localhost:8000/api/v1/system/health
+curl http://localhost:8000/api/v1/system/status
+curl http://localhost:8000/api/v1/system/models
+curl http://localhost:3002/
+```
+
+## Run locally without Docker
+
+Start PostgreSQL and Qdrant separately, or use SQLite for the database. From
+the repository root:
+
+```sh
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+export DATABASE_BACKEND=sqlite
+export DATABASE_URL=sqlite+aiosqlite:///./synapse.db
+export DATA_DIR=./data
+export VECTOR_STORE_PATH=./data/synapse_vectors.json
+export QDRANT_URL=http://127.0.0.1:6333
+export OLLAMA_BASE_URL=http://127.0.0.1:11434
+export CORS_ORIGINS=http://localhost:3002
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In another terminal:
+
+```sh
+cd frontend
+npm ci
+NEXTAUTH_URL=http://localhost:3002 \
+NEXTAUTH_SECRET="$(openssl rand -hex 32)" \
+NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 \
+INTERNAL_API_URL=http://localhost:8000/api/v1 \
+npm run dev -- --hostname 127.0.0.1 --port 3002
+```
+
+Open <http://localhost:3002>. For local PostgreSQL, set
+`DATABASE_BACKEND=postgresql`, `POSTGRES_HOST=localhost`, and the matching
+PostgreSQL credentials. Qdrant must also be available locally.
+
+## API endpoints
+
+Interactive OpenAPI docs: <http://localhost:8000/api/v1/docs>
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/system/health` | Backend liveness |
+| `GET` | `/api/v1/system/status` | Database, Ollama, and Qdrant status |
+| `GET` | `/api/v1/system/models` | Installed Ollama models and provider choices |
+| `POST` | `/api/v1/auth/register` | Register an account |
+| `POST` | `/api/v1/auth/token` | Sign in and receive a JWT |
+| `GET` | `/api/v1/auth/me` | Current authenticated user |
+| `POST` | `/api/v1/documents/upload` | Validate, retain, parse, embed, and index a file |
+| `GET` | `/api/v1/documents/` | List the current user's documents |
+| `POST` | `/api/v1/documents/{id}/reindex` | Re-embed a retained authenticated user's document |
+| `DELETE` | `/api/v1/documents/{id}` | Delete an owned document and its active vectors |
+| `POST` | `/api/v1/chat/stream` | SSE chat; emits `sources`, `token`, `done`, or `error` events |
+| `GET` | `/api/v1/chat/conversations` | List saved conversations |
+| `GET` | `/api/v1/chat/conversations/{id}` | Load an owned conversation |
+| `DELETE` | `/api/v1/chat/conversations/{id}` | Delete an owned conversation |
+
+Guest clients send a stable UUID in the `X-Guest-Session` header. The web app
+generates and stores this browser-local identifier automatically; it is not a
+replacement for account authentication.
+
+## Testing and checks
+
+```sh
+# Backend unit tests, dependency health, and syntax
+cd backend
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m pip check
+.venv/bin/python -m compileall -q app tests
+
+# Frontend
+cd ../frontend
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+npm audit
+```
+
+Runtime checks with the stack running:
+
+```sh
+curl http://localhost:11434/api/tags
+curl http://localhost:8000/api/v1/system/status
+curl http://localhost:6333/readyz
+docker compose ps
+```
+
+Upload a small test file in the UI and ask a question that can be answered
+directly from it to exercise embeddings, Qdrant retrieval, streamed generation,
+and citations. An unrelated question should report that no relevant document
+context was found rather than inventing an answer.
 
 ## Troubleshooting
 
-- **The page does not open:** verify with `docker compose ps`, then inspect
-  `docker compose logs --tail=100 frontend`.
-- **The upload or chat request fails:** verify the API at
-  <http://localhost:8000/api/v1/system/status>. For browser requests, ensure
-  `CORS_ORIGINS` includes the exact frontend origin (for example,
-  `http://localhost:3002`).
-- **Port 3002 is occupied:** stop the process using that port or change the
-  frontend mapping in `docker-compose.yml`.
-- **Database or secrets fail validation:** ensure `.env` contains unique values
-  and that `DATABASE_URL` matches `POSTGRES_PASSWORD`.
+- **Ollama is offline in Settings:** confirm native Ollama is running and that
+  `OLLAMA_BASE_URL` is correct. Containers on macOS use
+  `http://host.docker.internal:11434`.
+- **Model not installed:** run `ollama pull llama3.2` and
+  `ollama pull nomic-embed-text`; then refresh Settings.
+- **Qdrant unavailable:** use `docker compose logs qdrant`; native backend
+  processes use `http://localhost:6333`, containers use `http://qdrant:6333`.
+- **PostgreSQL connection failure:** check `docker compose ps` and ensure
+  `POSTGRES_PASSWORD` is set. Compose creates the database on first startup.
+- **Upload rejected:** only PDF, TXT, Markdown, and DOCX up to the configured
+  limit are accepted. Scanned PDFs need OCR before upload.
+- **Old document cannot be reindexed:** files uploaded before source retention
+  was added may have metadata but no stored original. Upload that source again;
+  the old index is not automatically deleted.
+- **Ports are occupied:** change the host-side port mappings in
+  `docker-compose.yml` without exposing database or vector-store ports publicly.
 
-## Project layout
+## Security and data handling
 
-- `backend/` — FastAPI API, document ingestion, and file-backed vector search.
-- `frontend/` — Next.js user interface.
-- `docker-compose.yml` — optional PostgreSQL, Qdrant, backend, and frontend.
-- `.env.example` — environment variable template; never put real secrets here.
+- `.env`, databases, vector JSON, uploads, Python virtual environments,
+  `node_modules`, and build output are ignored by Git.
+- API keys and passwords must never be committed. The default provider is local
+  Ollama; the backend does not silently fall back to a paid provider.
+- Uploaded originals and application state use persistent local/Docker storage.
+- Compose ports bind to `127.0.0.1`; configure TLS and authentication before any
+  public deployment.
+- Schema creation currently uses SQLAlchemy `create_all`; production schema
+  evolution should use versioned migrations.
 
-The current vector search uses a local JSON file. The Qdrant service is included
-in Compose but is not yet used by the application.
+## CI and future improvements
 
-## Local app status
+GitHub Actions runs backend unit/syntax/dependency checks and frontend lint,
+type-check, build, and dependency audit. CI does not call Ollama or OpenAI.
 
-This is a local development instance, not a public deployment:
+Potential follow-up work includes Alembic migrations, OCR for scanned PDFs,
+conversation export, richer per-page PDF citations, and load testing with
+larger document libraries.
 
-- App: <http://localhost:3002>
-- API status: <http://localhost:8000/api/v1/system/status>
-- API docs: <http://localhost:8000/api/v1/docs>
+## Git workflow
 
-The default frontend port 3000 and port 3001 are already in use on this machine,
-so the local frontend runs on port 3002.
+The repository does not push automatically. To review and publish changes
+manually:
 
-## Run locally (without Docker)
-
-Requirements: Python 3.11+ and Node.js 20+.
-
-1. Make sure a root `.env` exists. If starting from a fresh clone, copy
-   `.env.example` to `.env`, then set a random `SECRET_KEY` (at least 32
-   characters) and a `NEXTAUTH_SECRET`. Do not overwrite an existing `.env`.
-2. For SQLite local development, set `DATABASE_URL` in `.env` to:
-   `sqlite+aiosqlite:///./synapse.db`
-3. In a terminal, start the backend:
-
-   ```sh
-   cd backend
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   CORS_ORIGINS=http://localhost:3002 uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-
-4. In a second terminal, start the frontend:
-
-   ```sh
-   cd frontend
-   npm ci
-   NEXTAUTH_URL=http://localhost:3002 NEXTAUTH_SECRET=<your-random-secret> NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run dev -- --hostname 127.0.0.1 --port 3002
-   ```
-
-   Replace `<your-random-secret>` with a locally generated value; do not commit
-   it. Generate one with `openssl rand -hex 32`.
-
-## Run with Docker Compose
-
-1. Configure `.env` using `.env.example`. Set unique values for
-   `POSTGRES_PASSWORD`, `SECRET_KEY`, and `NEXTAUTH_SECRET`. Make the password
-   in `DATABASE_URL` match `POSTGRES_PASSWORD`.
-2. Set `CORS_ORIGINS=http://localhost:3002`,
-   `NEXTAUTH_URL=http://localhost:3002`, and
-   `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
-3. Start the stack:
-
-   ```sh
-   docker compose up --build
-   ```
-
-4. Open <http://localhost:3002>. Compose persists PostgreSQL and vector index
-   data in named volumes.
-
-All Compose ports bind to loopback. For public access, use a host with HTTPS
-and configure a reverse proxy; do not expose database or vector-store ports.
-Configure production secrets, CORS origins, and API URLs in the host settings.
-The browser-facing `NEXT_PUBLIC_API_URL` is baked into the frontend at image
-build time.
-
-## GitHub
-
-The application source is organized in the repository root, with the backend
-and frontend in separate folders. `.gitignore` excludes local `.env` files,
-databases, vector indexes, virtual environments, and frontend build output.
-
-## Deployment link
-
-**No public deployment yet.** `localhost` is only reachable on the machine
-running the app.
-
-### Deploy a free live demo on Render
-
-1. Click **[Deploy this repository to Render](https://render.com/deploy?repo=https://github.com/Jeeva484/SynapseAI)** using the Blueprint in `render.yaml`.
-2. Render creates three resources automatically:
-   - `synapseai-demo-api` (FastAPI Python web service)
-   - `synapseai-demo-web` (Next.js Node web service)
-   - `synapseai-demo-db` (PostgreSQL 16 database)
-3. Once deployed, verify that the URLs match across environment variables:
-   - On `synapseai-demo-api`: set `CORS_ORIGINS` to your live `synapseai-demo-web` URL (for example `https://synapseai-demo-web.onrender.com`).
-   - On `synapseai-demo-web`: set `NEXT_PUBLIC_API_URL` and `INTERNAL_API_URL` to your live `synapseai-demo-api` URL + `/api/v1`, and `NEXTAUTH_URL` to your live `synapseai-demo-web` URL.
-4. To enable OpenAI-powered chat on the server, add `OPENAI_API_KEY` to `synapseai-demo-api` in Render (or users can enter their own key in **Settings**). Never commit API keys to GitHub.
-
-This free configuration is for demo use: services can sleep when idle, the free database expires after 30 days, and the local vector index file is stored on ephemeral disk. Do not store important or production data in this deployment.
+```sh
+git status
+git diff
+git add .
+git commit -m "Integrate local Ollama RAG"
+git push origin main
+```

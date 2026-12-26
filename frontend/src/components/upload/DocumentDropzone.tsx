@@ -28,6 +28,7 @@ export const DocumentDropzone: React.FC<DocumentDropzoneProps> = ({
   const [message, setMessage] = useState("");
   const [filename, setFilename] = useState("");
   const [fileSize, setFileSize] = useState<number>(0);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const onDrop = useCallback(
     async (acceptedFiles: File[], fileRejections: FileRejection[]) => {
@@ -49,9 +50,10 @@ export const DocumentDropzone: React.FC<DocumentDropzoneProps> = ({
       }
 
       setStatus("uploading");
+      setUploadProgress(0);
       setFilename(file.name);
       setFileSize(file.size);
-      setMessage("Extracting text and building vector index...");
+      setMessage("Uploading and indexing document...");
 
       const formData = new FormData();
       formData.append("file", file);
@@ -60,21 +62,39 @@ export const DocumentDropzone: React.FC<DocumentDropzoneProps> = ({
         const accessToken = (session?.user as { accessToken?: string } | undefined)?.accessToken;
         const headers = buildAuthHeaders(accessToken);
 
-        const response = await fetch(`${API_URL}/documents/upload`, {
-          method: "POST",
-          headers,
-          body: formData,
+        const response = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+          const request = new XMLHttpRequest();
+          request.open("POST", `${API_URL}/documents/upload`);
+          Object.entries(headers).forEach(([key, value]) => request.setRequestHeader(key, value));
+          request.upload.addEventListener("progress", (event) => {
+            if (event.lengthComputable) {
+              setUploadProgress(Math.round((event.loaded / event.total) * 100));
+            }
+          });
+          request.addEventListener("load", () =>
+            resolve({ status: request.status, body: request.responseText })
+          );
+          request.addEventListener("error", () =>
+            reject(new Error("Unable to reach the document API. Verify the backend is running."))
+          );
+          request.send(formData);
         });
 
-        if (!response.ok) {
-          const detail = await response.text();
+        if (response.status < 200 || response.status >= 300) {
+          let detail = response.body;
+          try {
+            detail = JSON.parse(response.body).detail || response.body;
+          } catch {
+            // Keep the server response when it is not JSON.
+          }
           throw new Error(
             `Upload failed (${response.status})${detail ? `: ${detail}` : "."}`
           );
         }
 
-        const data = await response.json();
+        const data = JSON.parse(response.body);
         setStatus("success");
+        setUploadProgress(100);
         setMessage(`Indexed ${data.chunks} searchable section${data.chunks === 1 ? "" : "s"}.`);
         onUploadSuccess?.();
       } catch (err) {
@@ -95,6 +115,7 @@ export const DocumentDropzone: React.FC<DocumentDropzoneProps> = ({
       "application/pdf": [".pdf"],
       "text/plain": [".txt", ".md"],
       "text/markdown": [".md"],
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
     },
     maxFiles: 1,
     maxSize: MAX_FILE_SIZE_BYTES,
@@ -131,14 +152,19 @@ export const DocumentDropzone: React.FC<DocumentDropzoneProps> = ({
               : "Drag & drop a document, or click to browse"}
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Supports PDF, TXT, and Markdown (.md) · Up to 20 MB
+            Supports PDF, TXT, Markdown, and DOCX · Up to 20 MB
           </p>
         </div>
       </div>
 
       {status === "uploading" && (
         <div className="mt-3 overflow-hidden rounded-full bg-white/[0.06] h-1.5">
-          <div className="h-full w-2/3 animate-pulse rounded-full bg-violet-500" />
+          <div
+            className={`h-full rounded-full bg-violet-500 transition-[width] duration-200 ${
+              uploadProgress === 100 ? "animate-pulse" : ""
+            }`}
+            style={{ width: `${uploadProgress}%` }}
+          />
         </div>
       )}
 

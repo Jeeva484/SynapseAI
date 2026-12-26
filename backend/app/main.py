@@ -1,4 +1,5 @@
 import os
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -10,6 +11,10 @@ from app.models.base import Base
 from app.api.v1.router import api_router
 
 static_dir = os.path.join(os.path.dirname(__file__), "static")
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -31,6 +36,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Conversation-Id", "X-User-Message-Id"],
 )
 
 # Mount REST API

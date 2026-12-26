@@ -9,11 +9,15 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+.pytest_cache/
+.ruff_cache/
 
 # Local databases and vector indexes
 *.db
 *.db-*
 synapse_vectors.json
+backend/data/
+uploads/
 
 # Node.js / Next.js
 node_modules/
@@ -27,3 +31,5 @@ npm-debug.log*
 .DS_Store
 .idea/
 .vscode/
+*.pem
+*.key
